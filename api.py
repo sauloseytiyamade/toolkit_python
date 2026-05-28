@@ -1,6 +1,16 @@
+# CLASS API TOOLKIT
+# DEV NAME: SAULO YAMADE
+# DATE: 20260527
+# - CLASS: ApiToolkit
+# -- Methods API: 
+#   --- get
+#   --- post
+#   --- put
+#   --- delete
+
 import requests
 
-class ApiClient:
+class ApiToolkit:
     """Ferramenta para facilitar requisições HTTP (GET, POST, PUT)"""
 
     def __init__(self, base_url: str = "", headers: dict = None):
@@ -42,4 +52,14 @@ class ApiClient:
             response.raise_for_status()
             return response.json()
         except requests.exceptions.RequestException as e:
-            return {"error": str(e)}    
+            return {"error": str(e)}
+    
+    def delete(self, endpoint: str, params: dict = None):
+        """Realiza uma requisição DELETE"""
+        url = self._get_full_url(endpoint)
+        try:
+            response = requests.delete(url, headers=self.headers, params=params)
+            response.raise_for_status()
+            return response.json()
+        except requests.exceptions.RequestException as e:
+            return {"error": str(e), "status_code": getattr(e.response, 'status_code', None)}

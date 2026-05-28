@@ -1,13 +1,44 @@
-import paramiko
-import subprocess
-import platform
+# CLASS NETWORK TOOLKIT
+# DEV NAME: SAULO YAMADE
+# DATE: 20260527
+# - CLASS: NetworkToolkit
+# -- Methods Ping: 
+#   --- ping_scan
+#   --- ping_host
+# -- Methods SSH: 
+#   --- test_ssh_connection
+#   --- check_file_exists_ssh
+#   --- create_file_ssh
+#   --- copy_file_ssh
+#   --- delete_file_ssh
 
-class NetworkTools:
+import paramiko, subprocess, platform, os
+
+class NetworkToolkit:
     """Classe para centralizar ferramentas e testes de rede."""
 
     def __init__(self):
         # O construtor roda assim que o objeto é criado
-        print("Classe NetworkTools inicializada com sucesso!")
+        pass
+    
+    def ping_scan(self, ips: list, count: int = 4) -> list:
+        """
+        Verifica quais IPs de uma lista estão respondendo ao ping.
+
+        :param ips: Lista de endereços IP ou domínios a serem verificados (ex: ['192.168.1.1', '192.168.1.2']).
+        :return: Lista contendo apenas os IPs que responderam ao ping.
+        """
+
+        ips_ativos = []
+
+        print(f"Iniciando varredura de ping em {len(ips)} equipamento(s)...")
+
+        for ip in ips:
+            if self.ping_host(ip, count=count):
+                ips_ativos.append(ip)
+
+        print(f"\nVarredura concluída! {len(ips_ativos)} de {len(ips)} equipamento(s) responderam.")
+        return ips_ativos
     
     def ping_host(self, ip: str, count: int = 4, timeout: int = 2) -> bool:
         """
@@ -75,7 +106,7 @@ class NetworkTools:
         ssh = paramiko.SSHClient()
         
         # Linha crucial: Ignora a validação de chave SSH ausente no arquivo 'known_hosts' local
-        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())        
         
         try:
             print(f"Tentando conectar em {ip}:{port} via SSH...")
@@ -86,7 +117,7 @@ class NetworkTools:
                 port=port, 
                 username=user, 
                 password=password, 
-                timeout=timeout
+                timeout=timeout,
             )
             
             # Se chegou aqui, deu certo! Fecha a conexão e retorna True
@@ -189,6 +220,49 @@ class NetworkTools:
             print(f"Erro ao criar o arquivo em {ip}. Detalhe: {e}")
             return False
         
+    def copy_file_ssh(self, ip: str, user: str, password: str, local_filepath: str, remote_filepath: str, port: int = 22, timeout: int = 5) -> bool:
+        """
+        Copia um arquivo local para um equipamento remoto via SSH.
+
+        :param ip: O endereço IP ou domínio do equipamento.
+        :param user: O usuário SSH.
+        :param password: A senha SSH.
+        :param local_filepath: O caminho completo do arquivo local (ex: '/home/user/arquivo.txt').
+        :param remote_filepath: O caminho completo de destino no servidor (ex: '/tmp/arquivo.txt').
+        :param port: A porta SSH (padrão: 22).
+        :param timeout: Tempo limite em segundos.
+        :return: True se o arquivo foi copiado com sucesso, False caso contrário.
+        """
+
+        # Valida se o arquivo local realmente existe antes de tentar copiar
+        if not os.path.isfile(local_filepath):
+            print(f"Abortando: O arquivo local '{local_filepath}' não encontrado.")
+            return False
+
+        if not self.test_ssh_connection(ip, user, password, port, timeout):
+            print(f"Abortando: Não foi possível estabelecer conexão SSH com {ip}.")
+            return False
+
+        ssh = paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.connect(hostname=ip, port=port, username=user, password=password, timeout=timeout)
+
+        try:
+            sftp = ssh.open_sftp()
+            sftp.put(local_filepath, remote_filepath)
+            sftp.close()
+            ssh.close()
+
+            print(f"Arquivo '{local_filepath}' copiado com sucesso para '{ip}:{remote_filepath}'!")
+            return True
+
+        except PermissionError:
+            print(f"Sem permissão para copiar para '{remote_filepath}' em {ip}.")
+            return False
+        except Exception as e:
+            print(f"Erro ao copiar o arquivo para {ip}. Detalhe: {e}")
+            return False
+        
     def delete_file_ssh(self, ip: str, user: str, password: str, filepath: str, port: int = 22, timeout: int = 5) -> bool:
         """
         Exclui um arquivo em um equipamento remoto via SSH.
@@ -230,22 +304,3 @@ class NetworkTools:
         except Exception as e:
             print(f"Erro ao excluir o arquivo em {ip}. Detalhe: {e}")
             return False
-        
-    def ping_scan(self, ips: list) -> list:
-        """
-        Verifica quais IPs de uma lista estão respondendo ao ping.
-
-        :param ips: Lista de endereços IP ou domínios a serem verificados (ex: ['192.168.1.1', '192.168.1.2']).
-        :return: Lista contendo apenas os IPs que responderam ao ping.
-        """
-
-        ips_ativos = []
-
-        print(f"Iniciando varredura de ping em {len(ips)} equipamento(s)...")
-
-        for ip in ips:
-            if self.ping_host(ip):
-                ips_ativos.append(ip)
-
-        print(f"\nVarredura concluída! {len(ips_ativos)} de {len(ips)} equipamento(s) responderam.")
-        return ips_ativos
